@@ -1,4 +1,3 @@
-/* Decompiler 240ms, total 668ms, lines 272 */
 package ru.javaroot.maintenance;
 
 import java.util.ArrayList;
@@ -270,3 +269,4 @@ public final class MaintenanceMode extends JavaPlugin implements Listener {
       this.configManager.saveConfig();
    }
 }
+
