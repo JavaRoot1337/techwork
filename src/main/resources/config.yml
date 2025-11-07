@@ -1,0 +1,42 @@
+# Конфигурация плагина TechWork Mode
+# Режим технических работ - блокировка входа игроков на сервер
+
+# Настройки боссбара для администрации
+bossbar:
+  # Цвет боссбара (BLUE, RED, GREEN, YELLOW, PURPLE, WHITE)
+  color: RED
+  # Тип отображения (PROGRESS, NOTCHED_6, NOTCHED_10, NOTCHED_12, NOTCHED_20)
+  overlay: PROGRESS
+  # Сообщение в боссбаре (поддерживает цвета в форматах: &#RRGGBB, #RRGGBB, <#RRGGBB>, именованные цвета)
+  message: "&#ff5555Режим технических работ - &#55ff55Активен"
+
+# Сообщение в боссбаре за 60 секунд до начала технических работ
+pre-techwork-bossbar:
+  enabled: true
+  message: "&#ff5555До начала тех. работ - &#55ff55%time% сек."
+  color: YELLOW
+  overlay: PROGRESS
+
+# Список UUID игроков, которым разрешен вход в режиме технических работ
+# Пример:
+# whitelisted-players:
+#   - "12345678-1234-1234-1234-123456789012"
+#   - "87654321-4321-4321-4321-210987654321"
+whitelisted-players: []
+
+# Список ников игроков, которым разрешен вход в режиме технических работ (в дополнение к UUID)
+# Пример:
+# whitelisted-usernames:
+#   - "JavaRoot"
+#   - "Notch"
+whitelisted-usernames:
+  - "JavaRoot"
+
+
+# Разрешить администраторам с правами techwork.bypass вход в режиме технических работ
+allow-admins: true
+
+# Кастомный MOTD во время технических работ
+motd:
+  enabled: true
+  message: "&#ff5555Сервер находится в режиме технических работ"
