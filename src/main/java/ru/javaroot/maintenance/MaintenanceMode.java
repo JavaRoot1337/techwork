@@ -26,7 +26,7 @@ public final class MaintenanceMode extends JavaPlugin implements Listener {
     public ConfigManager configManager;
     public MessageManager messageManager;
     public int techworkStartTimeTaskId = -1;
-    public long scheduledTaskEndTime = 0; // Time when the scheduled task will execute (in milliseconds)
+    public long scheduledTaskEndTime = 0;
     public boolean customMotdEnabled;
     public String customMotdMessage;
     public boolean allowTechworkJoin;
@@ -279,4 +279,5 @@ public final class MaintenanceMode extends JavaPlugin implements Listener {
         configManager.getConfig().set("whitelisted-usernames", whitelistedUsernames);
         configManager.saveConfig();
     }
+
 }
