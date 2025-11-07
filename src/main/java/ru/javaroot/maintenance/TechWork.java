@@ -1,4 +1,3 @@
-/* Decompiler 244ms, total 697ms, lines 413 */
 package ru.javaroot.maintenance;
 
 import java.util.ArrayList;
@@ -413,4 +412,5 @@ public class TechWork implements CommandExecutor, TabCompleter {
 
       return completions;
    }
+
 }
