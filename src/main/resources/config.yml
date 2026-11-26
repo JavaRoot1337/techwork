@@ -1,42 +1,36 @@
-# Конфигурация плагина TechWork Mode
-# Режим технических работ - блокировка входа игроков на сервер
+# часовой пояс для команды /tw set (формат IANA)
+timezone: "Europe/Moscow"
 
-# Настройки боссбара для администрации
+# активный боссбар для админов во время техработ
 bossbar:
-  # Цвет боссбара (BLUE, RED, GREEN, YELLOW, PURPLE, WHITE)
+  # цвет (PINK, BLUE, RED, GREEN, YELLOW, PURPLE, WHITE)
   color: RED
-  # Тип отображения (PROGRESS, NOTCHED_6, NOTCHED_10, NOTCHED_12, NOTCHED_20)
+  # стиль (PROGRESS, NOTCHED_6, NOTCHED_10, NOTCHED_12, NOTCHED_20)
   overlay: PROGRESS
-  # Сообщение в боссбаре (поддерживает цвета в форматах: &#RRGGBB, #RRGGBB, <#RRGGBB>, именованные цвета)
-  message: "&#ff5555Режим технических работ - &#55ff55Активен"
+  # текст (поддерживаются цвета & и &#RRGGBB / &RRGGBB)
+  message: "&#ff5555Режим техработ - &#55ff55Активен"
 
-# Сообщение в боссбаре за 60 секунд до начала технических работ
+# боссбар обратного отсчета за 60 секунд до старта
 pre-techwork-bossbar:
   enabled: true
-  message: "&#ff5555До начала тех. работ - &#55ff55%time% сек."
   color: YELLOW
   overlay: PROGRESS
+  message: "&#ff5555До начала техработ - &#55ff55%time% сек."
 
-# Список UUID игроков, которым разрешен вход в режиме технических работ
-# Пример:
-# whitelisted-players:
-#   - "12345678-1234-1234-1234-123456789012"
-#   - "87654321-4321-4321-4321-210987654321"
+# список uuid игроков, которых пускает при техработах
 whitelisted-players: []
 
-# Список ников игроков, которым разрешен вход в режиме технических работ (в дополнение к UUID)
-# Пример:
-# whitelisted-usernames:
-#   - "JavaRoot"
-#   - "Notch"
+# список ников игроков, которых пускает при техработах
 whitelisted-usernames:
   - "JavaRoot"
 
-
-# Разрешить администраторам с правами techwork.bypass вход в режиме технических работ
+# пускать игроков с правом techwork.bypass
 allow-admins: true
 
-# Кастомный MOTD во время технических работ
+# пускать игроков с правом techwork.join
+allow-join-perm: false
+
+# кастомный motd сервера при активных техработах
 motd:
   enabled: true
-  message: "&#ff5555Сервер находится в режиме технических работ"
+  message: "&#ff5555Сервер находится на технических работах"
