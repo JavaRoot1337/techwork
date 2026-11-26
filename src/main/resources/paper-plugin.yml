@@ -1,0 +1,46 @@
+name: techwork
+version: '${version}'
+main: ru.javaroot.techwork.TechWork
+api-version: '1.21'
+folia-supported: true
+author: JavaRoot
+description: Режим технических работ
+permissions:
+  techwork.command:
+    description: Полный доступ к командам
+    default: op
+    children:
+      techwork.command.toggle: true
+      techwork.command.reload: true
+      techwork.command.time: true
+      techwork.command.set: true
+      techwork.command.cancel: true
+      techwork.command.info: true
+      techwork.command.help: true
+  techwork.command.toggle:
+    description: Переключение режима техработ
+    default: op
+  techwork.command.reload:
+    description: Перезагрузка конфигурации
+    default: op
+  techwork.command.time:
+    description: Запуск таймера техработ
+    default: op
+  techwork.command.set:
+    description: Планирование по времени суток
+    default: op
+  techwork.command.cancel:
+    description: Отмена запланированных техработ
+    default: op
+  techwork.command.info:
+    description: Просмотр оставшегося времени
+    default: op
+  techwork.command.help:
+    description: Просмотр справки по командам
+    default: op
+  techwork.bypass:
+    description: Вход во время техработ и показ боссбара
+    default: op
+  techwork.join:
+    description: Вход при включенном allow-join-perm
+    default: false
