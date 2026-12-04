@@ -1,0 +1,12 @@
+diff --git a/READMERU.md b/READMERU.md
+index 32cbc36..086aa18 100644
+--- a/READMERU.md
++++ b/READMERU.md
+@@ -35,6 +35,6 @@
+ ./gradlew clean build
+ ```
+ 
+-Итоговый jar: `build/libs/techwork-2.0.jar`.
++Итоговый jar: `build/libs/techwork-2.0.1.jar`.
+ 
+ [English documentation](README.md)

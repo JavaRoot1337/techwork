@@ -1,0 +1,376 @@
+diff --git a/src/main/java/ru/javaroot/techwork/svc/MaintSvc.java b/src/main/java/ru/javaroot/techwork/svc/MaintSvc.java
+index 3dac916..9503bc3 100644
+--- a/src/main/java/ru/javaroot/techwork/svc/MaintSvc.java
++++ b/src/main/java/ru/javaroot/techwork/svc/MaintSvc.java
+@@ -16,6 +16,7 @@ import java.time.Duration;
+ import java.time.ZonedDateTime;
+ import java.time.format.DateTimeFormatter;
+ import java.util.Locale;
++import java.util.function.LongConsumer;
+ 
+ public final class MaintSvc {
+     private static final int[] ANNOUNCE_STEPS = {3600, 1800, 600, 300, 120, 60, 30, 10, 5, 4, 3, 2, 1};
+@@ -43,7 +44,7 @@ public final class MaintSvc {
+ 
+     public void init() {
+         if (cfg.readEnabledState()) {
+-            enable(false);
++            enable(false, false);
+         }
+     }
+ 
+@@ -60,66 +61,85 @@ public final class MaintSvc {
+     }
+ 
+     public void enableCmd(CommandSender snd) {
+-        if (active) {
+-            msg.send(snd, "techwork.already-enabled");
+-            return;
++        synchronized (lock) {
++            if (active) {
++                msg.send(snd, "techwork.already-enabled");
++                return;
++            }
++            enable(true, true);
+         }
+-        enable(true);
+         msg.send(snd, "techwork.enabled");
+     }
+ 
+     public void disableCmd(CommandSender snd) {
+-        if (!active) {
+-            msg.send(snd, "techwork.already-disabled");
+-            return;
++        synchronized (lock) {
++            if (!active) {
++                msg.send(snd, "techwork.already-disabled");
++                return;
++            }
++            disable();
+         }
+-        disable();
+         msg.send(snd, "techwork.disabled");
+     }
+ 
+-    public long reload() {
++    public void reloadAsync(LongConsumer onDone) {
+         long start = System.nanoTime();
+-        cfg.reload();
+-        msg.reload();
+-        if (active) {
+-            syncActiveState();
+-        }
+-        return (System.nanoTime() - start) / 1_000_000L;
++        exec.async(() -> {
++            cfg.reload();
++            msg.reload();
++            exec.global(() -> {
++                synchronized (lock) {
++                    if (active) {
++                        syncActiveStateLocked();
++                    } else {
++                        syncPreBarStateLocked();
++                    }
++                }
++                long ms = Math.max(0L, (System.nanoTime() - start) / 1_000_000L);
++                onDone.accept(ms);
++            });
++        });
+     }
+ 
+     public void scheduleDelay(CommandSender snd, int sec) {
+-        if (active) {
+-            msg.send(snd, "techwork.already-enabled");
++        if (!startCountdown(snd, sec)) {
+             return;
+         }
+-        synchronized (lock) {
+-            cancelTimerLocked();
+-            endAtMs = System.currentTimeMillis() + sec * 1000L;
+-            lastTickSec = sec;
+-            if (sec <= 60 && cfg.snap().preBarEnabled()) {
+-                initPreBar(sec);
+-            }
+-            timerTask = exec.globalTimer(20L, 20L, task -> tickCountdown());
+-        }
+         msg.send(snd, "time.started");
+         msg.broadcast("announcement.shutdown-soon", "%time%", String.valueOf(sec));
+     }
+ 
+     public void scheduleAt(CommandSender snd, int hour, int minute) {
+-        if (active) {
+-            msg.send(snd, "techwork.already-enabled");
+-            return;
+-        }
+         ZonedDateTime now = ZonedDateTime.now(cfg.snap().zone());
+         ZonedDateTime target = now.withHour(hour).withMinute(minute).withSecond(0).withNano(0);
+         if (!target.isAfter(now)) {
+             target = target.plusDays(1);
+         }
+         int sec = (int) Math.max(1L, Duration.between(now, target).getSeconds());
+-        scheduleDelay(snd, sec);
++        if (!startCountdown(snd, sec)) {
++            return;
++        }
++        msg.send(snd, "time.started");
+         msg.broadcast("announcement.shutdown-scheduled", "%time%", target.format(HM_FMT));
+     }
+ 
++    private boolean startCountdown(CommandSender snd, int sec) {
++        synchronized (lock) {
++            if (active) {
++                msg.send(snd, "techwork.already-enabled");
++                return false;
++            }
++            cancelTimerLocked();
++            endAtMs = System.currentTimeMillis() + sec * 1000L;
++            lastTickSec = sec;
++            if (sec <= 60 && cfg.snap().preBarEnabled()) {
++                initPreBarLocked(sec);
++            }
++            timerTask = exec.globalTimer(20L, 20L, task -> tickCountdown());
++            return true;
++        }
++    }
++
+     public void cancel(CommandSender snd) {
+         boolean hadTask;
+         synchronized (lock) {
+@@ -144,51 +164,61 @@ public final class MaintSvc {
+     }
+ 
+     public void onJoin(Player p) {
+-        if (active) {
+-            if (!canJoin(p)) {
+-                Component reason = msg.comp("kick.message");
+-                exec.entityDelayed(p, 1L, () -> {
+-                    if (p.isOnline() && active && !canJoin(p)) {
+-                        p.kick(reason);
+-                    }
+-                });
+-                return;
+-            }
+-            BossBar bar = activeBar;
+-            if (bar != null && p.hasPermission("techwork.bypass")) {
+-                p.showBossBar(bar);
++        boolean kick = false;
++        synchronized (lock) {
++            if (active) {
++                if (!canJoin(p)) {
++                    kick = true;
++                } else if (activeBar != null && p.hasPermission("techwork.bypass")) {
++                    p.showBossBar(activeBar);
++                }
++            } else if (preBar != null) {
++                p.showBossBar(preBar);
+             }
+-            return;
+         }
+-        BossBar pre = preBar;
+-        if (pre != null) {
+-            p.showBossBar(pre);
++        if (kick) {
++            Component reason = msg.comp("kick.message");
++            exec.entityDelayed(p, 1L, () -> {
++                if (p.isOnline() && active && !canJoin(p)) {
++                    p.kick(reason);
++                }
++            });
+         }
+     }
+ 
+     public void shutdown() {
++        boolean currentActive;
++        BossBar oldPre;
++        BossBar oldActive;
+         synchronized (lock) {
+             if (timerTask != null) {
+                 timerTask.cancel();
+                 timerTask = null;
+             }
+             endAtMs = 0L;
++            currentActive = active;
++            oldPre = preBar;
++            preBar = null;
++            oldActive = activeBar;
++            activeBar = null;
+         }
+-        hideBarFromAllSync(preBar);
+-        preBar = null;
+-        hideBarFromAllSync(activeBar);
+-        activeBar = null;
++        cfg.writeEnabledStateSync(currentActive);
++        hideBarFromAllSync(oldPre);
++        hideBarFromAllSync(oldActive);
+     }
+ 
+-    private void enable(boolean announce) {
++    private void enable(boolean announce, boolean saveState) {
++        BossBar bar;
+         synchronized (lock) {
+             cancelTimerLocked();
++            active = true;
++            Cfg.Snap s = cfg.snap();
++            bar = BossBar.bossBar(Hex.parse(s.barMsg()), 1.0f, s.barColor(), s.barOverlay());
++            activeBar = bar;
++        }
++        if (saveState) {
++            cfg.saveEnabledState(true);
+         }
+-        active = true;
+-        cfg.saveEnabledState(true);
+-        Cfg.Snap s = cfg.snap();
+-        BossBar bar = BossBar.bossBar(Hex.parse(s.barMsg()), 1.0f, s.barColor(), s.barOverlay());
+-        activeBar = bar;
+ 
+         if (announce) {
+             Bukkit.broadcast(msg.comp("announcement.shutdown-started"));
+@@ -196,25 +226,20 @@ public final class MaintSvc {
+ 
+         Component kickMsg = msg.comp("kick.message");
+         for (Player p : Bukkit.getOnlinePlayers()) {
+-            exec.entity(p, () -> {
+-                if (!canJoin(p)) {
+-                    p.kick(kickMsg);
+-                } else if (p.hasPermission("techwork.bypass")) {
+-                    p.showBossBar(bar);
+-                }
+-            });
++            exec.entity(p, () -> applyActiveToPlayer(p, bar, kickMsg));
+         }
+         plug.getLogger().info("Режим технических работ включен");
+     }
+ 
+     private void disable() {
++        BossBar old;
+         synchronized (lock) {
+             cancelTimerLocked();
++            active = false;
++            old = activeBar;
++            activeBar = null;
+         }
+-        active = false;
+         cfg.saveEnabledState(false);
+-        BossBar old = activeBar;
+-        activeBar = null;
+         if (old != null) {
+             for (Player p : Bukkit.getOnlinePlayers()) {
+                 exec.entity(p, () -> p.hideBossBar(old));
+@@ -223,7 +248,7 @@ public final class MaintSvc {
+         plug.getLogger().info("Режим технических работ выключен");
+     }
+ 
+-    private void syncActiveState() {
++    private void syncActiveStateLocked() {
+         Cfg.Snap s = cfg.snap();
+         BossBar bar = activeBar;
+         if (bar == null) {
+@@ -238,15 +263,27 @@ public final class MaintSvc {
+         BossBar targetBar = bar;
+         Component kickMsg = msg.comp("kick.message");
+         for (Player p : Bukkit.getOnlinePlayers()) {
+-            exec.entity(p, () -> {
+-                if (!canJoin(p)) {
+-                    p.kick(kickMsg);
+-                } else if (p.hasPermission("techwork.bypass")) {
+-                    p.showBossBar(targetBar);
+-                } else {
+-                    p.hideBossBar(targetBar);
+-                }
+-            });
++            exec.entity(p, () -> applyActiveToPlayer(p, targetBar, kickMsg));
++        }
++    }
++
++    private void applyActiveToPlayer(Player p, BossBar bar, Component kickMsg) {
++        if (!p.isOnline()) return;
++        boolean shouldKick = false;
++        synchronized (lock) {
++            if (!active || activeBar != bar) {
++                return;
++            }
++            if (!canJoin(p)) {
++                shouldKick = true;
++            } else if (p.hasPermission("techwork.bypass")) {
++                p.showBossBar(bar);
++            } else {
++                p.hideBossBar(bar);
++            }
++        }
++        if (shouldKick) {
++            p.kick(kickMsg);
+         }
+     }
+ 
+@@ -261,10 +298,21 @@ public final class MaintSvc {
+             remSec = Math.max(0L, (endAtMs - System.currentTimeMillis() + 500L) / 1000L);
+             prev = lastTickSec;
+             lastTickSec = remSec;
++            if (remSec > 0L) {
++                Cfg.Snap s = cfg.snap();
++                if (s.preBarEnabled() && remSec <= 60L) {
++                    if (preBar == null) {
++                        initPreBarLocked(remSec);
++                    } else {
++                        preBar.name(Hex.parse(s.preBarMsg(), "%time%", String.valueOf(remSec)));
++                        preBar.progress(Math.clamp(remSec / 60.0f, 0.0f, 1.0f));
++                    }
++                }
++            }
+         }
+ 
+         if (remSec <= 0L) {
+-            enable(true);
++            enable(true, true);
+             return;
+         }
+ 
+@@ -274,26 +322,40 @@ public final class MaintSvc {
+                 break;
+             }
+         }
++    }
+ 
++    private void syncPreBarStateLocked() {
+         Cfg.Snap s = cfg.snap();
+-        if (s.preBarEnabled() && remSec <= 60L) {
+-            if (preBar == null) {
+-                initPreBar(remSec);
+-            } else {
+-                preBar.name(Hex.parse(s.preBarMsg(), "%time%", String.valueOf(remSec)));
+-                preBar.progress(Math.clamp(remSec / 60.0f, 0.0f, 1.0f));
++        BossBar bar = preBar;
++        if (!s.preBarEnabled()) {
++            if (bar != null) {
++                preBar = null;
++                for (Player p : Bukkit.getOnlinePlayers()) {
++                    exec.entity(p, () -> p.hideBossBar(bar));
++                }
+             }
++            return;
++        }
++        if (bar != null) {
++            bar.color(s.preBarColor());
++            bar.overlay(s.preBarOverlay());
+         }
+     }
+ 
+-    private void initPreBar(long remSec) {
++    private void initPreBarLocked(long remSec) {
+         Cfg.Snap s = cfg.snap();
+         Component title = Hex.parse(s.preBarMsg(), "%time%", String.valueOf(remSec));
+         float progress = Math.clamp(remSec / 60.0f, 0.0f, 1.0f);
+         BossBar bar = BossBar.bossBar(title, progress, s.preBarColor(), s.preBarOverlay());
+         preBar = bar;
+         for (Player p : Bukkit.getOnlinePlayers()) {
+-            exec.entity(p, () -> p.showBossBar(bar));
++            exec.entity(p, () -> {
++                synchronized (lock) {
++                    if (!active && preBar == bar && p.isOnline()) {
++                        p.showBossBar(bar);
++                    }
++                }
++            });
+         }
+     }
+ 

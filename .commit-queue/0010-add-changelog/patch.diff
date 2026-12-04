@@ -1,0 +1,14 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+new file mode 100644
+index 0000000..498e3cb
+--- /dev/null
++++ b/CHANGELOG.md
+@@ -0,0 +1,8 @@
++techwork 2.0.1 - Async Reload, Shutdown Guards & State Flush (Paper & Folia)
++
++[+] Moved /tw reload YAML loading off global thread with pre-techwork bossbar resync.
++[+] Added synchronous state.yml fallback on shutdown and skipped redundant state write on startup.
++[+] Hardened Exec scheduler helpers against disabled plugin or rejected Folia tasks.
++[+] Upgraded Paper API to 1.21.11 and added Paper 26.x compileModernJava verification.
++[/] Guarded Cfg/Msg reloads with locks and null-safe YAML string reads.
++[+] ver - 1.21 - 26.4 (Paper / Folia, Java 21+)

@@ -1,0 +1,44 @@
+diff --git a/src/main/java/ru/javaroot/techwork/cfg/Msg.java b/src/main/java/ru/javaroot/techwork/cfg/Msg.java
+index d2f5328..2f9ba52 100644
+--- a/src/main/java/ru/javaroot/techwork/cfg/Msg.java
++++ b/src/main/java/ru/javaroot/techwork/cfg/Msg.java
+@@ -14,6 +14,7 @@ import java.util.Map;
+ public final class Msg {
+     private final Plugin plug;
+     private final File msgFile;
++    private final Object loadLock = new Object();
+     private volatile Map<String, String> cache = Map.of();
+ 
+     public Msg(Plugin plug) {
+@@ -23,17 +24,22 @@ public final class Msg {
+     }
+ 
+     public void reload() {
+-        if (!msgFile.exists()) {
+-            plug.saveResource("messages.yml", false);
+-        }
+-        YamlConfiguration yml = YamlConfiguration.loadConfiguration(msgFile);
+-        Map<String, String> loaded = new HashMap<>();
+-        for (String key : yml.getKeys(true)) {
+-            if (yml.isString(key)) {
+-                loaded.put(key, yml.getString(key));
++        synchronized (loadLock) {
++            if (!msgFile.exists()) {
++                plug.saveResource("messages.yml", false);
++            }
++            YamlConfiguration yml = YamlConfiguration.loadConfiguration(msgFile);
++            Map<String, String> loaded = new HashMap<>();
++            for (String key : yml.getKeys(true)) {
++                if (yml.isString(key)) {
++                    String val = yml.getString(key);
++                    if (val != null) {
++                        loaded.put(key, val);
++                    }
++                }
+             }
++            this.cache = Map.copyOf(loaded);
+         }
+-        this.cache = Map.copyOf(loaded);
+     }
+ 
+     public String raw(String path) {

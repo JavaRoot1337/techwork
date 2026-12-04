@@ -1,0 +1,85 @@
+diff --git a/src/main/java/ru/javaroot/techwork/plat/Exec.java b/src/main/java/ru/javaroot/techwork/plat/Exec.java
+index b61eafb..1fe8668 100644
+--- a/src/main/java/ru/javaroot/techwork/plat/Exec.java
++++ b/src/main/java/ru/javaroot/techwork/plat/Exec.java
+@@ -1,12 +1,12 @@
+ package ru.javaroot.techwork.plat;
+ 
+ import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
++import java.util.concurrent.RejectedExecutionException;
++import java.util.function.Consumer;
+ import org.bukkit.Bukkit;
+ import org.bukkit.entity.Player;
+ import org.bukkit.plugin.Plugin;
+ 
+-import java.util.function.Consumer;
+-
+ public final class Exec {
+     private final Plugin plug;
+ 
+@@ -16,20 +16,61 @@ public final class Exec {
+ 
+     public void entity(Player p, Runnable task) {
+         if (!plug.isEnabled() || !p.isOnline()) return;
+-        p.getScheduler().run(plug, t -> task.run(), null);
++        try {
++            p.getScheduler().run(plug, t -> {
++                if (plug.isEnabled()) {
++                    task.run();
++                }
++            }, null);
++        } catch (RejectedExecutionException | IllegalStateException ignored) {
++        }
+     }
+ 
+     public void entityDelayed(Player p, long ticks, Runnable task) {
+         if (!plug.isEnabled()) return;
+-        p.getScheduler().runDelayed(plug, t -> task.run(), null, ticks);
++        long safeTicks = Math.max(1L, ticks);
++        try {
++            p.getScheduler().runDelayed(plug, t -> {
++                if (plug.isEnabled()) {
++                    task.run();
++                }
++            }, null, safeTicks);
++        } catch (RejectedExecutionException | IllegalStateException ignored) {
++        }
++    }
++
++    public void global(Runnable task) {
++        if (!plug.isEnabled()) return;
++        try {
++            Bukkit.getGlobalRegionScheduler().execute(plug, () -> {
++                if (plug.isEnabled()) {
++                    task.run();
++                }
++            });
++        } catch (RejectedExecutionException | IllegalStateException ignored) {
++        }
+     }
+ 
+     public ScheduledTask globalTimer(long delayTicks, long periodTicks, Consumer<ScheduledTask> task) {
+-        return Bukkit.getGlobalRegionScheduler().runAtFixedRate(plug, task, delayTicks, periodTicks);
++        if (!plug.isEnabled()) return null;
++        long safeDelay = Math.max(1L, delayTicks);
++        long safePeriod = Math.max(1L, periodTicks);
++        try {
++            return Bukkit.getGlobalRegionScheduler().runAtFixedRate(plug, st -> {
++                if (plug.isEnabled()) {
++                    task.accept(st);
++                }
++            }, safeDelay, safePeriod);
++        } catch (RejectedExecutionException | IllegalStateException ex) {
++            return null;
++        }
+     }
+ 
+     public void async(Runnable task) {
+         if (!plug.isEnabled()) return;
+-        Bukkit.getAsyncScheduler().runNow(plug, t -> task.run());
++        try {
++            Bukkit.getAsyncScheduler().runNow(plug, t -> task.run());
++        } catch (RejectedExecutionException | IllegalStateException ignored) {
++        }
+     }
+ }

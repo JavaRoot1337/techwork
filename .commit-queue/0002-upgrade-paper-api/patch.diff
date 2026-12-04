@@ -1,0 +1,53 @@
+diff --git a/build.gradle.kts b/build.gradle.kts
+index afa4940..03ca40c 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -6,6 +6,7 @@ group = "ru.javaroot"
+ version = property("version").toString()
+ 
+ val targetJava = 21
++val modernPaperApi: Configuration = configurations.create("modernPaperApi")
+ 
+ java {
+     toolchain.languageVersion.set(JavaLanguageVersion.of(targetJava))
+@@ -17,7 +18,24 @@ repositories {
+ }
+ 
+ dependencies {
+-    compileOnly("io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT")
++    compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
++    modernPaperApi("io.papermc.paper:paper-api:26.2.build.121-stable")
++    modernPaperApi("org.jetbrains:annotations:24.1.0")
++
++    testImplementation("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
++    testImplementation(platform("org.junit:junit-bom:5.11.4"))
++    testImplementation("org.junit.jupiter:junit-jupiter")
++    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
++}
++
++val compileModernJava = tasks.register<JavaCompile>("compileModernJava") {
++    source = sourceSets.main.get().java
++    classpath = modernPaperApi
++    destinationDirectory.set(layout.buildDirectory.dir("classes/java/modernMain"))
++    options.encoding = "UTF-8"
++    javaCompiler.set(javaToolchains.compilerFor {
++        languageVersion.set(JavaLanguageVersion.of(25))
++    })
+ }
+ 
+ tasks {
+@@ -35,6 +53,14 @@ tasks {
+         }
+     }
+ 
++    test {
++        useJUnitPlatform()
++    }
++
++    check {
++        dependsOn(compileModernJava)
++    }
++
+     jar {
+         archiveBaseName.set("techwork")
+         archiveVersion.set(project.version.toString())

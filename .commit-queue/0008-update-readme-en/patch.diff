@@ -1,0 +1,12 @@
+diff --git a/README.md b/README.md
+index 7efc434..773d419 100644
+--- a/README.md
++++ b/README.md
+@@ -35,6 +35,6 @@ Bypass permissions:
+ ./gradlew clean build
+ ```
+ 
+-Output jar: `build/libs/techwork-2.0.jar`.
++Output jar: `build/libs/techwork-2.0.1.jar`.
+ 
+ [Русская документация](READMERU.md)
